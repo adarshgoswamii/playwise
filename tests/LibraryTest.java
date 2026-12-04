@@ -1,0 +1,101 @@
+import java.util.List;
+import java.util.Objects;
+
+final class LibraryTest {
+    public static void main(String[] args) {
+        librarySearchAndDuplicates();
+        playlistsAndTrackRemoval();
+        queueAndHistory();
+        invalidInput();
+        System.out.println("4 PlayWise library test groups passed.");
+    }
+
+    static void librarySearchAndDuplicates() {
+        var library = new Library();
+        var first = library.addTrack("Signal", "Zeta");
+        var second = library.addTrack("Signal", "Beta");
+        var third = library.addTrack("Afterglow", "Dunes");
+        equal(library.search(" SIGNAL ", "title", false), List.of(first, second));
+        equal(library.search("", "title", false), List.of(third, first, second));
+        equal(library.search("", "artist", false), List.of(second, third, first));
+        equal(library.search("dunes", "title", false), List.of(third));
+        equal(library.search("missing", "title", false), List.of());
+        library.toggleFavorite(second.id());
+        equal(library.search("", "title", true), List.of(second));
+        library.toggleFavorite(second.id());
+        equal(library.search("", "title", true), List.of());
+    }
+
+    static void playlistsAndTrackRemoval() {
+        var library = new Library();
+        var track = library.addTrack("Signal", "Dunes");
+        int playlist = library.createPlaylist("Quiet evening");
+        rejects(() -> library.createPlaylist(" quiet EVENING "));
+        library.addToPlaylist(playlist, track.id());
+        library.addToPlaylist(playlist, track.id());
+        equal(library.playlists().getFirst().tracks(), List.of(track));
+        library.removeFromPlaylist(playlist, track.id());
+        equal(library.playlists().getFirst().tracks(), List.of());
+        library.addToPlaylist(playlist, track.id());
+        library.enqueue(track.id());
+        library.toggleFavorite(track.id());
+        library.play(track.id());
+        library.removeTrack(track.id());
+        equal(library.playlists().getFirst().tracks(), List.of());
+        equal(library.queue(), List.of());
+        equal(library.isFavorite(track.id()), false);
+        equal(library.history(), List.of(track));
+        library.deletePlaylist(playlist);
+        equal(library.playlists(), List.of());
+    }
+
+    static void queueAndHistory() {
+        var library = new Library();
+        var first = library.addTrack("Signal", "Dunes");
+        var second = library.addTrack("Afterglow", "Dunes");
+        rejects(library::playNext);
+        library.enqueue(first.id());
+        library.enqueue(first.id());
+        library.enqueue(second.id());
+        int duplicateEntry = library.queue().get(1).id();
+        library.removeQueued(duplicateEntry);
+        rejects(() -> library.removeQueued(duplicateEntry));
+        equal(library.queue().stream().map(Library.QueueEntry::track).toList(), List.of(first, second));
+        equal(library.playNext(), first);
+        equal(library.playNext(), second);
+        library.play(first.id());
+        equal(library.history(), List.of(first, second, first));
+        equal(library.recentlyPlayed(), List.of(first, second));
+        for (int i = 0; i < 25; i++) library.play(first.id());
+        equal(library.history().size(), 20);
+        equal(library.recentlyPlayed(), List.of(first));
+    }
+
+    static void invalidInput() {
+        var library = new Library();
+        rejects(() -> library.addTrack(" ", "Dunes"));
+        rejects(() -> library.addTrack("Signal", "a".repeat(81)));
+        rejects(() -> library.createPlaylist("name\u0000suffix"));
+        rejects(() -> library.removeTrack(42));
+        rejects(() -> library.removeQueued(-1));
+        var track = library.addTrack("Signal", "Dunes");
+        for (int i = 0; i < 100; i++) library.enqueue(track.id());
+        rejects(() -> library.enqueue(track.id()));
+        equal(library.queue().size(), 100);
+    }
+
+    private static void equal(Object actual, Object expected) {
+        if (!Objects.equals(actual, expected)) {
+            throw new AssertionError("Expected " + expected + ", received " + actual);
+        }
+    }
+
+    private static void rejects(Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+        throw new AssertionError("Expected input to be rejected.");
+    }
+}
