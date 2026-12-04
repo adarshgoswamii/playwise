@@ -49,6 +49,8 @@ test("the browser manages playlists, filters, favorites and playback", async () 
       form: { action: "playlist-create", name: "Forged" },
     });
     assert.equal(forged.status(), 403);
+    const unsupported = await page.request.post(new URL("actions", url).href, { data: { action: "play" } });
+    assert.equal(unsupported.status(), 400);
     for (const width of [1280, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

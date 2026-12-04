@@ -15,6 +15,8 @@ Open `http://127.0.0.1:3002/`. Pass an optional port as `./dev.sh run 3012`. The
 
 Search by title or artist. Sort by title or artist and switch on the favorites filter. Add a track to the catalog, create a playlist and insert it. Queue a track and use **Play next** to add it to playback history. Remove a catalog track to remove it from playlists and the queue. Historical events retain the original metadata.
 
+For a quick demo, queue **Clear Water**, then select **Play next**. The queued track moves to recent history. Add a second track with the same title to see how the library keeps the two records distinct.
+
 ## Data structures
 
 | Operation | Structure | Cost |

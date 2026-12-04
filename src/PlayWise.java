@@ -74,8 +74,12 @@ public final class PlayWise {
 
     private void apply(HttpExchange exchange) throws IOException {
         String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+        if (!"application/x-www-form-urlencoded".equals(contentType)) {
+            send(exchange, 400, "text/plain", bytes("Invalid form submission."));
+            return;
+        }
         byte[] body = exchange.getRequestBody().readNBytes(4097);
-        if (!"application/x-www-form-urlencoded".equals(contentType) || body.length > 4096) {
+        if (body.length > 4096) {
             send(exchange, 400, "text/plain", bytes("Invalid form submission."));
             return;
         }
