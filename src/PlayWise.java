@@ -131,6 +131,10 @@ public final class PlayWise {
                     library.removeFromPlaylist(number(fields, "playlist"), number(fields, "track"));
                     yield "Track removed from playlist.";
                 }
+                case "playlist-enqueue" -> {
+                    int count = library.enqueuePlaylist(number(fields, "playlist"), number(fields, "revision"));
+                    yield count == 1 ? "Queued 1 track." : "Queued " + count + " tracks.";
+                }
                 case "playlist-delete" -> {
                     library.deletePlaylist(number(fields, "playlist"));
                     yield "Playlist deleted.";
@@ -140,7 +144,7 @@ public final class PlayWise {
             exchange.getResponseHeaders().set("Location", "/?notice=" +
                     java.net.URLEncoder.encode(notice, StandardCharsets.UTF_8));
             exchange.sendResponseHeaders(303, -1);
-        } catch (Library.StaleQueueEntryException error) {
+        } catch (Library.StaleQueueEntryException | Library.PlaylistConflictException error) {
             page(exchange, 409, Map.of(), error.getMessage());
         } catch (IllegalArgumentException error) {
             String message = error instanceof NumberFormatException ? "Select a valid item." : error.getMessage();
@@ -247,7 +251,10 @@ public final class PlayWise {
                                     "<button aria-label=\"Remove " + html(track.title()) +
                                     " from playlist\">Remove</button>", "inline")).append("</li>");
                 }
-                markup.append("</ul>");
+                markup.append("</ul>").append(form("playlist-enqueue",
+                        hidden("playlist", playlist.id()) + hidden("revision", playlist.revision()) +
+                        "<button aria-label=\"Queue playlist " + html(playlist.name()) + "\">Queue playlist</button>",
+                        "inline"));
             }
             if (!tracks.isEmpty()) {
                 var options = new StringBuilder();

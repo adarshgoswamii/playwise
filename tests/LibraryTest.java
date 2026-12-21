@@ -7,8 +7,9 @@ final class LibraryTest {
         playlistsAndTrackRemoval();
         queueAndHistory();
         staleQueueCommands();
+        atomicPlaylistQueue();
         invalidInput();
-        System.out.println("5 PlayWise library test groups passed.");
+        System.out.println("6 PlayWise library test groups passed.");
     }
 
     static void librarySearchAndDuplicates() {
@@ -109,6 +110,41 @@ final class LibraryTest {
             return;
         }
         throw new AssertionError("Expected stale queue entry to be rejected.");
+    }
+
+    static void atomicPlaylistQueue() {
+        var library = new Library();
+        int id = library.createPlaylist("Evening");
+        var first = library.addTrack("Afterglow", "Dunes");
+        var second = library.addTrack("Signal", "Dunes");
+        rejects(() -> library.enqueuePlaylist(id, 0));
+        library.addToPlaylist(id, second.id());
+        int stale = library.playlists().getFirst().revision();
+        library.addToPlaylist(id, first.id());
+        rejects(() -> library.enqueuePlaylist(id, stale));
+        equal(library.queue(), List.of());
+
+        int revision = library.playlists().getFirst().revision();
+        for (int i = 0; i < 99; i++) library.enqueue(first.id());
+        var original = library.queue();
+        rejects(() -> library.enqueuePlaylist(id, revision));
+        equal(library.queue(), original);
+        library.removeQueued(original.getLast().id());
+        equal(library.enqueuePlaylist(id, revision), 2);
+        var full = library.queue();
+        equal(full.size(), 100);
+        equal(full.subList(0, 98), original.subList(0, 98));
+        equal(full.get(98), new Library.QueueEntry(100, second));
+        equal(full.get(99), new Library.QueueEntry(101, first));
+        library.removeQueued(100);
+        library.removeQueued(101);
+        rejects(() -> library.enqueuePlaylist(id, revision));
+        equal(library.queue().size(), 98);
+        int fresh = library.playlists().getFirst().revision();
+        library.removeTrack(second.id());
+        rejects(() -> library.enqueuePlaylist(id, fresh));
+        equal(library.enqueuePlaylist(id, library.playlists().getFirst().revision()), 1);
+        equal(library.queue().getLast().track(), first);
     }
 
     static void invalidInput() {
