@@ -13,7 +13,7 @@ From the repository root, use OpenJDK 21 with the compiler and HTTP server modul
 
 Open `http://127.0.0.1:3002/`. Pass an optional port as `./dev.sh run 3012`. There are no external application dependencies. The app binds to loopback and initializes sample tracks on each start. Changes live in the server process and reset on restart.
 
-Search by title or artist. Sort by title or artist and switch on the favorites filter. Add a track to the catalog, create a playlist and insert it. Queue a track and use **Play next** to add it to playback history. Remove a catalog track to remove it from playlists and the queue. Historical events retain the original metadata.
+Search by title or artist. Sort by title or artist and switch on the favorites filter. Add a track to the catalog, create a playlist and insert it. Queue a track and use **Play next** to add it to playback history. A stale or replayed Play next form receives HTTP 409 rather than consuming the new head of the queue. The expected queue-entry ID detects changes even when the same track is queued twice. Remove a catalog track to remove it from playlists and the queue. Historical events retain the original metadata.
 
 For a quick demo, queue **Clear Water**, then select **Play next**. The queued track moves to recent history. Add a second track with the same title to see how the library keeps the two records distinct.
 
@@ -35,7 +35,7 @@ Duplicate title and artist metadata is legal. Track IDs distinguish entries, inc
 
 ## Verification
 
-`./dev.sh test` compiles the server and runs the Java library tests. The tests cover ordering, substring search, duplicate titles, favorites, playlists, queue order/removal, history, catalog cleanup, limits and invalid input.
+`./dev.sh test` compiles the server and runs the Java library tests and a loopback HTTP regression for stale queue submissions. The tests cover ordering, substring search, duplicate titles, favorites, playlists, queue order/removal, history, catalog cleanup, limits and invalid input.
 
 With the server running and Playwright available to Node:
 

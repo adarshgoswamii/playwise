@@ -131,9 +131,22 @@ final class Library {
         return List.copyOf(queue);
     }
 
-    Track playNext() {
-        if (queue.isEmpty()) throw new IllegalArgumentException("Add a track to the queue first.");
-        return play(queue.removeFirst().track().id());
+    static final class StaleQueueEntryException extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+
+        StaleQueueEntryException() {
+            super("The queue has changed. Check the next track before playing it.");
+        }
+    }
+
+    // A form's expected entry ID identifies the observed head, not just its track.
+    // Under PlayWise's serial request handler, this check and mutation are atomic.
+    Track playNext(int expectedEntryId) {
+        QueueEntry head = queue.peekFirst();
+        if (head == null || head.id() != expectedEntryId) throw new StaleQueueEntryException();
+        Track track = play(head.track().id());
+        queue.removeFirst();
+        return track;
     }
 
     Track play(int id) {

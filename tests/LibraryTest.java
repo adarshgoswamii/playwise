@@ -6,8 +6,9 @@ final class LibraryTest {
         librarySearchAndDuplicates();
         playlistsAndTrackRemoval();
         queueAndHistory();
+        staleQueueCommands();
         invalidInput();
-        System.out.println("4 PlayWise library test groups passed.");
+        System.out.println("5 PlayWise library test groups passed.");
     }
 
     static void librarySearchAndDuplicates() {
@@ -53,7 +54,7 @@ final class LibraryTest {
         var library = new Library();
         var first = library.addTrack("Signal", "Dunes");
         var second = library.addTrack("Afterglow", "Dunes");
-        rejects(library::playNext);
+        rejects(() -> library.playNext(1));
         library.enqueue(first.id());
         library.enqueue(first.id());
         library.enqueue(second.id());
@@ -61,14 +62,53 @@ final class LibraryTest {
         library.removeQueued(duplicateEntry);
         rejects(() -> library.removeQueued(duplicateEntry));
         equal(library.queue().stream().map(Library.QueueEntry::track).toList(), List.of(first, second));
-        equal(library.playNext(), first);
-        equal(library.playNext(), second);
+        equal(library.playNext(library.queue().getFirst().id()), first);
+        equal(library.playNext(library.queue().getFirst().id()), second);
         library.play(first.id());
         equal(library.history(), List.of(first, second, first));
         equal(library.recentlyPlayed(), List.of(first, second));
         for (int i = 0; i < 25; i++) library.play(first.id());
         equal(library.history().size(), 20);
         equal(library.recentlyPlayed(), List.of(first));
+    }
+
+    static void staleQueueCommands() {
+        var library = new Library();
+        var first = library.addTrack("Signal", "Dunes");
+        var second = library.addTrack("Afterglow", "Dunes");
+        library.enqueue(first.id());
+        library.enqueue(first.id());
+        library.enqueue(second.id());
+        int initialHead = library.queue().getFirst().id();
+
+        // Same track, different queue entries: replay must not consume a duplicate.
+        equal(library.playNext(initialHead), first);
+        var remaining = library.queue();
+        rejectsStale(() -> library.playNext(initialHead));
+        equal(library.queue(), remaining);
+        equal(library.history(), List.of(first));
+
+        // A head removed from a different tab must not play its successor.
+        int removedHead = remaining.getFirst().id();
+        library.removeQueued(removedHead);
+        rejectsStale(() -> library.playNext(removedHead));
+        equal(library.queue().getFirst().track(), second);
+        equal(library.history(), List.of(first));
+
+        int finalHead = library.queue().getFirst().id();
+        equal(library.playNext(finalHead), second);
+        rejectsStale(() -> library.playNext(finalHead));
+        equal(library.queue(), List.of());
+        equal(library.history(), List.of(second, first));
+    }
+
+    private static void rejectsStale(Runnable action) {
+        try {
+            action.run();
+        } catch (Library.StaleQueueEntryException expected) {
+            return;
+        }
+        throw new AssertionError("Expected stale queue entry to be rejected.");
     }
 
     static void invalidInput() {
