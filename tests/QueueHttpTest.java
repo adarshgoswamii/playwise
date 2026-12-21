@@ -45,6 +45,17 @@ final class QueueHttpTest {
             check(get(url).contains("Queue tracks from the library."), "Expected the queue to be empty.");
             equal(post(url, oldForm).statusCode(), 409);
             equal(post(url, "token=" + token + "&action=queue-play").statusCode(), 400);
+            var playlistForm = Pattern.compile("name=\"action\" value=\"playlist-enqueue\">"
+                    + "<input type=\"hidden\" name=\"playlist\" value=\"([0-9]+)\">"
+                    + "<input type=\"hidden\" name=\"revision\" value=\"([0-9]+)\">").matcher(get(url));
+            check(playlistForm.find(), "Missing queue playlist form.");
+            String batch = "token=" + token + "&action=playlist-enqueue&playlist=" + playlistForm.group(1)
+                    + "&revision=" + playlistForm.group(2);
+            equal(post(url, batch).statusCode(), 303);
+            equal(post(url, batch).statusCode(), 409);
+            String queued = get(url);
+            equal(queued.split("Remove queue entry ", -1).length - 1, 2);
+            equal(post(url, "token=" + token + "&action=playlist-enqueue&playlist=1").statusCode(), 400);
             System.out.println("PlayWise queue HTTP regression passed.");
         } finally {
             server.destroy();

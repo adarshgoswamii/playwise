@@ -15,7 +15,7 @@ import java.util.TreeMap;
 final class Library {
     record Track(int id, String title, String artist) {}
     record QueueEntry(int id, Track track) {}
-    record Playlist(int id, String name, List<Track> tracks) {}
+    record Playlist(int id, String name, int revision, List<Track> tracks) {}
     private record TitleKey(String normalized, int id) {}
 
     private static final Comparator<TitleKey> TITLE_ORDER =
@@ -27,6 +27,7 @@ final class Library {
 
     private static final class PlaylistEntries {
         final String name;
+        int revision;
         final Set<Integer> ids = new LinkedHashSet<>();
 
         PlaylistEntries(String name) {
@@ -40,6 +41,7 @@ final class Library {
     private final Set<Integer> favorites = new HashSet<>();
     private final Deque<QueueEntry> queue = new ArrayDeque<>();
     private final Deque<Track> history = new ArrayDeque<>();
+    private static final int QUEUE_LIMIT = 100;
     private static final int HISTORY_LIMIT = 20;
     private int nextTrack = 1;
     private int nextPlaylist = 1;
@@ -59,7 +61,9 @@ final class Library {
         titles.remove(titleKey(track));
         favorites.remove(id);
         queue.removeIf(entry -> entry.track().id() == id);
-        playlists.values().forEach(playlist -> playlist.ids.remove(id));
+        playlists.values().forEach(entries -> {
+            if (entries.ids.remove(id)) entries.revision++;
+        });
     }
 
     List<Track> search(String query, String sort, boolean favoritesOnly) {
@@ -92,16 +96,18 @@ final class Library {
 
     void addToPlaylist(int playlist, int track) {
         track(track);
-        playlist(playlist).ids.add(track);
+        var entries = playlist(playlist);
+        if (entries.ids.add(track)) entries.revision++;
     }
 
     void removeFromPlaylist(int playlist, int track) {
-        playlist(playlist).ids.remove(track);
+        var entries = playlist(playlist);
+        if (entries.ids.remove(track)) entries.revision++;
     }
 
     List<Playlist> playlists() {
         return playlists.entrySet().stream()
-                .map(entry -> new Playlist(entry.getKey(), entry.getValue().name,
+                .map(entry -> new Playlist(entry.getKey(), entry.getValue().name, entry.getValue().revision,
                         entry.getValue().ids.stream().map(tracks::get).toList()))
                 .toList();
     }
@@ -117,8 +123,36 @@ final class Library {
 
     void enqueue(int id) {
         Track track = track(id);
-        if (queue.size() >= 100) throw new IllegalArgumentException("The queue holds up to 100 entries.");
+        if (queue.size() >= QUEUE_LIMIT) throw new IllegalArgumentException("The queue holds up to 100 entries.");
         queue.addLast(new QueueEntry(nextQueueEntry++, track));
+    }
+
+    static final class PlaylistConflictException extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+
+        PlaylistConflictException(String message) {
+            super(message);
+        }
+    }
+
+    int enqueuePlaylist(int id, int expectedRevision) {
+        var entries = playlist(id);
+        if (entries.revision != expectedRevision) {
+            throw new PlaylistConflictException("This playlist changed or was already queued. Review it and try again.");
+        }
+        int count = entries.ids.size();
+        if (count == 0) throw new IllegalArgumentException("The playlist is empty.");
+        int remaining = QUEUE_LIMIT - queue.size();
+        if (count > remaining) {
+            throw new PlaylistConflictException("Playlist needs " + count + " slots. Available: " + remaining
+                    + ". No tracks were added.");
+        }
+        // Validate the entire batch before mutating the deque or allocating entry IDs.
+        // The serial request handler prevents concurrent writes between these steps.
+        var batch = entries.ids.stream().map(this::track).toList();
+        for (Track track : batch) queue.addLast(new QueueEntry(nextQueueEntry++, track));
+        entries.revision++;
+        return count;
     }
 
     void removeQueued(int entryId) {

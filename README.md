@@ -17,6 +17,12 @@ Search by title or artist. Sort by title or artist and switch on the favorites f
 
 For a quick demo, queue **Clear Water**, then select **Play next**. The queued track moves to recent history. Add a second track with the same title to see how the library keeps the two records distinct.
 
+## Queue a whole playlist
+
+Choose **Queue playlist** on **Late night focus** to append Night Train and Clear Water after the existing queue in one request. The 100-entry limit applies to the whole batch. If only one slot is free, neither track is added. Free a slot and retry. A playlist edit or successful batch submission invalidates older forms for that playlist. Replaying one returns HTTP 409, while a freshly rendered form allows intentional repeats.
+
+The library checks capacity and resolves every track before appending. The single request handler keeps validation and insertion together. A concurrent deployment would need a lock or transaction covering both steps.
+
 ## Data structures
 
 | Operation | Structure | Cost |
@@ -27,6 +33,7 @@ For a quick demo, queue **Clear Water**, then select **Play next**. The queued t
 | Display k matches in artist order | List sort | O(k log k) comparisons after search |
 | Add or remove playlist member | LinkedHashSet | Expected O(1) and insertion order retained |
 | Delete a track | Title index, playlists, and playback queue | O(log n + p + q) expected for p playlists and q queued entries |
+| Queue a playlist of k tracks | LinkedHashSet traversal and ArrayDeque append | Expected amortized O(k) time and O(k) staging space |
 | Enqueue or play next | ArrayDeque FIFO | Amortized O(1) |
 | Record a playback event | ArrayDeque as bounded LIFO | Amortized O(1) |
 | Remove queue entry by ID | ArrayDeque scan | O(q) |
