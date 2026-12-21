@@ -6,6 +6,7 @@ case "${1:-}" in
     mkdir -p build
     java -m jdk.compiler/com.sun.tools.javac.Main -Xlint:all -d build src/*.java tests/*.java
     java -cp build LibraryTest
+    java -cp build QueueHttpTest
     ;;
   run)
     mkdir -p build

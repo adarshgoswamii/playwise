@@ -113,7 +113,7 @@ public final class PlayWise {
                     library.removeQueued(number(fields, "entry"));
                     yield "Queue entry removed.";
                 }
-                case "queue-play" -> "Playback recorded for " + library.playNext().title() + ".";
+                case "queue-play" -> "Playback recorded for " + library.playNext(number(fields, "entry")).title() + ".";
                 case "favorite" -> {
                     int track = number(fields, "track");
                     library.toggleFavorite(track);
@@ -140,6 +140,8 @@ public final class PlayWise {
             exchange.getResponseHeaders().set("Location", "/?notice=" +
                     java.net.URLEncoder.encode(notice, StandardCharsets.UTF_8));
             exchange.sendResponseHeaders(303, -1);
+        } catch (Library.StaleQueueEntryException error) {
+            page(exchange, 409, Map.of(), error.getMessage());
         } catch (IllegalArgumentException error) {
             String message = error instanceof NumberFormatException ? "Select a valid item." : error.getMessage();
             page(exchange, 400, Map.of(), message);
@@ -273,7 +275,7 @@ public final class PlayWise {
                             "<button aria-label=\"Remove queue entry " + (index + 1) + "\">Remove</button>", "inline"))
                     .append("</li>");
         }
-        return markup.append("</ol>").append(form("queue-play", "<button>Play next</button>", "inline")).toString();
+        return markup.append("</ol>").append(form("queue-play", hidden("entry", queue.getFirst().id()) + "<button>Play next</button>", "inline")).toString();
     }
 
     private static String history(List<Library.Track> history) {
